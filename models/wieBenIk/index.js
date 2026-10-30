@@ -4,6 +4,7 @@ const questionsManager = require('./questionsManager');
 const scoringManager = require('./scoringManager');
 const llmJudge = require('./llmJudge');
 const notifications = require('./notifications');
+const waitVoteManager = require('./waitVoteManager');
 
 module.exports = {
   ...gameManager,
@@ -11,5 +12,6 @@ module.exports = {
   ...questionsManager,
   ...scoringManager,
   ...llmJudge,
-  ...notifications
+  ...notifications,
+  ...waitVoteManager
 };

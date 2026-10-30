@@ -482,15 +482,75 @@ async function renderHistory() {
 }
 
 // ----------------------
+// "Wachten we nog op X?" (shown on top of every screen)
+// ----------------------
+let lastWaitInfo = null;
+
+function formatCloseTime(iso) {
+    return new Date(iso).toLocaleString("nl-NL", { weekday: "long", hour: "2-digit", minute: "2-digit" });
+}
+
+function renderWaitInfo(data) {
+    const info = JSON.stringify([data.waiting_for_you, data.removed_by_wait_vote, data.wait_votes]);
+    if (info === lastWaitInfo) return; // don't rebuild the buttons on every poll
+    lastWaitInfo = info;
+
+    const notice = document.getElementById("wait-notice");
+    if (data.waiting_for_you) {
+        notice.innerHTML = `<p>⏰ <strong>De anderen wachten al ${data.waiting_for_you.days} dagen op je!</strong>
+            Ze stemmen tot ${escapeHtml(formatCloseTime(data.waiting_for_you.closes_at))} of ze nog op je wachten.
+            Doe je beurt, dan gaat de stemming niet door.</p>`;
+        notice.classList.remove("hidden");
+    } else if (data.removed_by_wait_vote) {
+        notice.innerHTML = `<p>De anderen spelen verder zonder jou, omdat ze lang op je moesten wachten.
+            Wil je weer meedoen? Zet Wie ben ik aan in de <a href="/settings">instellingen</a>.</p>`;
+        notice.classList.remove("hidden");
+    } else {
+        notice.classList.add("hidden");
+    }
+
+    const container = document.getElementById("wait-votes");
+    container.innerHTML = (data.wait_votes || []).map((vote) => {
+        const name = escapeHtml(vote.username);
+        const pressed = (choice) => vote.my_choice === choice ? "true" : "false";
+        return `<div class="wait-card">
+            <p>⏰ <strong>${name}</strong> laat al ${vote.days} dagen op zich wachten.
+                Wachten jullie nog even, of spelen jullie verder zonder ${name}?</p>
+            <div class="wait-buttons">
+                <button type="button" class="btn btn-primary" data-poll="${vote.poll_id}" data-choice="wait"
+                    aria-pressed="${pressed("wait")}">Nog even wachten</button>
+                <button type="button" class="btn btn-secondary" data-poll="${vote.poll_id}" data-choice="remove"
+                    aria-pressed="${pressed("remove")}">Verder zonder ${name}</button>
+            </div>
+            <p class="wait-small">De meeste stemmen gelden; bij gelijkspel wachten jullie nog.
+                De stemming sluit ${escapeHtml(formatCloseTime(vote.closes_at))}.
+                ${vote.my_choice ? "Je kunt je keuze nog veranderen." : ""}</p>
+        </div>`;
+    }).join("");
+}
+
+async function submitWaitVote(pollId, choice) {
+    try {
+        await api("/api/wie-ben-ik/wait-vote", { method: "POST", body: { poll_id: pollId, choice } });
+    } catch (error) {
+        toast(error.message || "Stemmen is niet gelukt.", { type: "error" });
+    }
+    lastWaitInfo = null;
+    initGame();
+}
+
+// ----------------------
 // Init & polling
 // ----------------------
 async function initGame() {
     const data = await fetchGameState();
+    renderWaitInfo(data);
     await handleGameState(data);
 }
 
 async function pollGameState() {
     const data = await fetchGameState();
+    renderWaitInfo(data);
     // Only re-render when something changed, so typing a question isn't interrupted.
     if (data.state !== lastRenderedState || (data.round || null) !== lastRenderedRound) {
         await handleGameState(data);
@@ -504,6 +564,10 @@ window.addEventListener("DOMContentLoaded", () => {
     initGame();
     setInterval(pollGameState, 8000);
 
+    document.getElementById("wait-votes").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-poll]");
+        if (button) submitWaitVote(Number(button.dataset.poll), button.dataset.choice);
+    });
     document.getElementById("submit-question").addEventListener("click", submitQuestion);
     document.getElementById("question-input").addEventListener("keypress", (e) => {
         if (e.key === "Enter") {

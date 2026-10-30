@@ -39,6 +39,15 @@ router.get('/api/wie-ben-ik/state', requireLogin, async (req, res) => {
       WieBenIk.notifyThemeVote(newGameId, await WieBenIk.getPlayers(newGameId), userId);
     }
 
+    // An open "wachten we nog?" vote may have been decided (or no longer be
+    // needed); if someone was taken out, the game may even have stopped.
+    if (await WieBenIk.checkWaitPolls(game.game_id, { openNew: false })) {
+      game = await WieBenIk.getGameById(game.game_id);
+      if (game.status !== 'ongoing') {
+        return res.json({ game_id: game.game_id, state: 'scoring', status: 'completed' });
+      }
+    }
+
     // Safety net: run the phase checks so a stuck game recovers on any poll.
     if (game.state === 'theme_vote') {
       // Whoever switched the game on/off in Settings joins or leaves right
@@ -71,7 +80,12 @@ router.get('/api/wie-ben-ik/state', requireLogin, async (req, res) => {
       const spectateState = spectateStates[game.state];
       if (!spectateState) {
         logger.info(`Wie ben ik: user ${userId} is not a participant. Returning Off state.`);
-        return res.json({ game_id: game.game_id, state: 'Off', status: game.status });
+        return res.json({
+          game_id: game.game_id,
+          state: 'Off',
+          status: game.status,
+          removed_by_wait_vote: await WieBenIk.wasRemovedByWaitVote(userId)
+        });
       }
       return res.json({
         game_id: game.game_id,
@@ -79,7 +93,8 @@ router.get('/api/wie-ben-ik/state', requireLogin, async (req, res) => {
         status: game.status,
         round: game.current_round,
         theme_id: game.theme_id,
-        theme_name: game.theme_name
+        theme_name: game.theme_name,
+        removed_by_wait_vote: await WieBenIk.wasRemovedByWaitVote(userId)
       });
     }
 
@@ -117,7 +132,9 @@ router.get('/api/wie-ben-ik/state', requireLogin, async (req, res) => {
       my_theme_vote: game.state === 'theme_vote' ? (me.theme_vote || null) : null,
       my_theme_vote_name: game.state === 'theme_vote' && me.theme_vote
         ? WieBenIk.getThemeName(me.theme_vote)
-        : null
+        : null,
+      // "Wachten we nog op X?": only who did their part this phase votes
+      ...await WieBenIk.getWaitPollsForViewer(game.game_id, userId, viewState.endsWith('-waiting'))
     });
   } catch (error) {
     logger.error('Wie ben ik: error fetching game state:', error.stack || error);
@@ -200,6 +217,27 @@ router.post('/api/wie-ben-ik/theme-vote', requireLogin, async (req, res) => {
   } catch (error) {
     logger.error('Wie ben ik: error submitting theme vote:', error.message);
     res.status(500).json({ error: 'Failed to submit theme vote' });
+  }
+});
+
+// ----------------------
+// Wait vote: keep waiting for a player, or go on without them
+// ----------------------
+router.post('/api/wie-ben-ik/wait-vote', requireLogin, async (req, res) => {
+  const userId = req.session.userId;
+  const { poll_id, choice } = req.body;
+  logger.info(`POST /api/wie-ben-ik/wait-vote by user ${userId} on poll ${poll_id}: ${choice}`);
+  try {
+    const game = await WieBenIk.getActiveGame();
+    if (!game || game.status !== 'ongoing') {
+      return res.status(400).json({ error: 'Deze stemming is al voorbij.' });
+    }
+    const error = await WieBenIk.submitWaitVote(game.game_id, Number(poll_id), userId, choice);
+    if (error) return res.status(400).json({ error });
+    res.json({ status: 'success' });
+  } catch (error) {
+    logger.error('Wie ben ik: error submitting wait vote:', error.stack || error);
+    res.status(500).json({ error: 'Failed to submit wait vote' });
   }
 });
 

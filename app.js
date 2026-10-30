@@ -15,6 +15,7 @@ const rateRoutes = require('./routes/ratings');
 const { requireLogin } = require('./middleware/authMiddleware');
 const logger = require('./logger');
 const { startDailyReminder } = require('./models/mastermind/reminder');
+const { startWaitVoteCheck } = require('./models/wieBenIk/waitVoteManager');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -114,4 +115,5 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
   logger.info(`Server is running on port ${PORT}`);
   startDailyReminder();
+  startWaitVoteCheck();
 });

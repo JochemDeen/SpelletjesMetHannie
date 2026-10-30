@@ -22,6 +22,49 @@ h3 {
     font-weight: 800;
 }
 
+/* "Wachten we nog op X?" */
+.wait-card {
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 16px 20px;
+    background-color: var(--warning-bg);
+    color: var(--warning-ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.wait-card p {
+    margin: 0 0 10px;
+}
+
+.wait-card p:last-child {
+    margin-bottom: 0;
+}
+
+.wait-card a {
+    color: inherit;
+    font-weight: 800;
+}
+
+.wait-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 10px;
+}
+
+.wait-buttons .btn {
+    flex: 1 1 180px;
+}
+
+.wait-buttons .btn[aria-pressed="true"]::before {
+    content: "✓ ";
+}
+
+.wait-small {
+    font-size: 0.9em;
+}
+
 /* Shared card look for the main blocks */
 #waiting-container,
 #off-container,
