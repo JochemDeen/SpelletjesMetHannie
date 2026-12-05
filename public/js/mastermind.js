@@ -13,6 +13,7 @@ const statusLine = document.getElementById('status-line');
 
 const game = {
     date: null,         // null: today's word; otherwise yesterday's 'YYYY-MM-DD', being caught up
+    day: null,          // 'YYYY-MM-DD' the board is for (sent with every guess, also when it's today)
     guesses: [],        // submitted words
     feedback: [],       // per word: ['correct' | 'misplaced' | 'incorrect', ...]
     current: '',        // the word being typed
@@ -183,7 +184,15 @@ document.addEventListener('keydown', (event) => {
 // ---------- Guessing ----------
 
 async function submitCurrent() {
+    if (game.busy) return;
+    // Midnight may have passed since the board was loaded
     const word = game.current;
+    await checkNewDay();
+    if (game.finished) return;
+    if (game.current !== word) {
+        game.current = word; // a new, empty board: keep what was typed
+        renderCurrentRow();
+    }
     const rowIndex = game.guesses.length;
     if (word.length < WORD_LENGTH) {
         toast('Niet genoeg letters');
@@ -199,14 +208,14 @@ async function submitCurrent() {
     game.busy = true;
     let data;
     try {
-        const body = game.date ? { guess: word, date: game.date } : { guess: word };
-        data = await api('/api/submit-guess', { method: 'POST', body });
+        data = await api('/api/submit-guess', { method: 'POST', body: { guess: word, date: game.day } });
     } catch (error) {
         // Nothing was stored: the row stays as it is so the player can try again
         toast(error.status === 400 ? error.message : 'Je poging kon niet worden verstuurd. Probeer het nog eens.',
             { type: 'error' });
         shakeRow(rowIndex);
         game.busy = false;
+        if (error.data && error.data.expired) await startToday();
         return;
     }
 
@@ -224,6 +233,8 @@ async function submitCurrent() {
         onFinished(true);
     }
     game.busy = false;
+    // The server's clock decides: midnight passed even if this device didn't notice
+    if (data.late && !game.date) continueAfterMidnight();
     updateHintButton();
     updateCatchUpControls();
 }
@@ -388,12 +399,15 @@ async function loadHintStatus() {
 }
 
 async function requestHint() {
+    await checkNewDay();
+    // No longer today's word (the hint button is gone), or a new empty board
+    if (game.date || game.finished || game.guesses.length === 0) return;
     const button = document.getElementById('request-hint-btn');
     const loading = document.getElementById('hint-loading');
     button.classList.add('hidden');
     loading.classList.remove('hidden');
     try {
-        const data = await api('/api/mastermind/request-hint', { method: 'POST' });
+        const data = await api('/api/mastermind/request-hint', { method: 'POST', body: { date: game.day } });
         hint.text = data.hint;
         hint.remaining = data.hintsRemaining;
     } catch (error) {
@@ -435,13 +449,78 @@ async function switchDay(date) {
     if (date) toast('Je speelt het woord van gisteren: 1 punt minder', { duration: 3500 });
 }
 
+// ---------- Midnight ----------
+
+// 'YYYY-MM-DD' in the Netherlands, where the word changes at midnight
+function dutchToday() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+}
+
+function previousDay(date) {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+}
+
+// A game started before midnight goes on with the same word: from now on it
+// counts as catching up yesterday (1 point less), like /mastermind?gisteren
+function continueAfterMidnight() {
+    game.date = game.day;
+    catchUpDate = game.day;
+    hint.text = null;
+    toast(game.finished
+        ? 'Het was net na middernacht: dit telt als het woord van gisteren inhalen, 1 punt minder.'
+        : 'Het is middernacht geweest. Je speelt het woord van gisteren af, voor 1 punt minder.',
+        { duration: 5000 });
+    updateHintButton();
+    updateCatchUpControls();
+}
+
+// Show today's (new) word on an empty board
+async function startToday() {
+    game.busy = true;
+    resetGame();
+    await loadGame(null);
+    game.busy = false;
+    await loadHintStatus();
+}
+
+// Called before every guess or hint, when the page comes back into view and
+// every half minute: has a new day started since the board was loaded?
+// A board without guesses (or from before yesterday) moves to the new word;
+// a game in progress is finished as yesterday's word. A finished game stays
+// on screen.
+async function checkNewDay() {
+    if (!game.day || game.finished) return;
+    const today = dutchToday();
+    if (game.day >= today) return;
+    if (game.guesses.length > 0 && game.day === previousDay(today)) {
+        if (!game.date) continueAfterMidnight();
+        return;
+    }
+    toast('Het is middernacht geweest: er is een nieuw woord!', { duration: 4000 });
+    await startToday();
+}
+
+function watchForNewDay() {
+    const check = () => {
+        if (!game.busy && !document.hidden) checkNewDay();
+    };
+    setInterval(check, 30000);
+    document.addEventListener('visibilitychange', check);
+}
+
 // ---------- Start ----------
 
 // Load the game of today (date null) or of yesterday (catching up)
 async function loadGame(date = null) {
     game.date = date;
+    game.day = null;
     try {
         const data = await api(date ? `/api/load-game-state?date=${date}` : '/api/load-game-state');
+        game.day = data.date;
         catchUpDate = data.catchUpDate || null;
         if (data.success) {
             const state = data.state;
@@ -512,7 +591,7 @@ loadGame().then(async () => {
     if (!wantsYesterday) return;
     if (catchUpDate) await switchDay(catchUpDate);
     else toast('Het woord van gisteren kun je niet meer spelen.');
-}).then(loadHintStatus);
+}).then(loadHintStatus).then(watchForNewDay);
 
 // First visit: explain the game once
 try {

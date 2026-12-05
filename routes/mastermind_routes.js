@@ -33,7 +33,7 @@ function oneAtATime(userId, task) {
 // yesterday's word being caught up. Any other date gives null.
 function playableDate(requested) {
   const today = todayNL();
-  if (requested === undefined || requested === today) return today;
+  if (requested === undefined || requested === null || requested === today) return today;
   if (requested === addDays(today, -1)) return requested;
   return null;
 }
@@ -63,9 +63,12 @@ router.post('/api/submit-guess', requireLogin, async (req, res) => {
       if (!(await Mastermind.validateWord(guess))) {
         return { status: 400, body: { error: 'Dat woord kennen we niet.' } };
       }
+      // The page sends the day its board is for, so a game that was started
+      // before midnight goes on with the same word (as catching up) instead
+      // of mixing in the new word halfway through.
       const date = playableDate(req.body.date);
       if (!date) {
-        return { status: 400, body: { error: 'Dat woord kun je niet meer spelen.' } };
+        return { status: 400, body: { error: 'Dat woord kun je niet meer spelen.', expired: true } };
       }
       const gameState = await Mastermind.getUserGameState(user_id, date);
       if (gameState && gameState.finished) {
@@ -81,7 +84,8 @@ router.post('/api/submit-guess', requireLogin, async (req, res) => {
       const finished = correct || guessCount >= Mastermind.MAX_GUESSES;
       logger.info(`User ${user_id} guess ${guessCount} processed - Correct: ${correct}`);
       // The answer is only revealed once the game is over
-      return { status: 200, body: { correct, feedback, finished, answer: finished ? wordOfTheDay : undefined } };
+      const late = date !== todayNL();
+      return { status: 200, body: { correct, feedback, finished, late, answer: finished ? wordOfTheDay : undefined } };
     });
     res.status(result.status).json(result.body);
   } catch (error) {
@@ -239,6 +243,11 @@ router.post('/api/mastermind/request-hint', requireLogin, async (req, res) => {
   try {
     if (!Mastermind.isHintServiceAvailable()) {
       return res.status(503).json({ success: false, error: 'Hints zijn nu niet beschikbaar.' });
+    }
+    // The page sends the day of its board: after midnight a game from
+    // yesterday gets no hint about today's word
+    if (req.body && req.body.date && req.body.date !== todayNL()) {
+      return res.status(400).json({ success: false, error: 'Ollie geeft alleen hints voor het woord van vandaag.' });
     }
 
     const existingHint = await Mastermind.getHintForToday(userId);
