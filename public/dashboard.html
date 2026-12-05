@@ -79,6 +79,19 @@
     </div>
   </div>
 
+  <!-- Reminder: the Wie ben ik players vote whether they keep waiting for you (see dashboard.js) -->
+  <div class="modal-backdrop hidden" id="wait-vote-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wait-vote-title">
+      <button type="button" class="modal-close" data-close aria-label="Sluiten">×</button>
+      <h2 id="wait-vote-title">Wie ben ik wacht op jou!</h2>
+      <p>De anderen wachten al <span id="wait-vote-days">5</span> dagen op je. Ze stemmen nu of ze nog op je wachten of verder spelen zonder jou. Doe je beurt, dan gaat de stemming niet door.</p>
+      <div class="reminder-buttons">
+        <a href="/wie-ben-ik" class="btn btn-primary">Naar Wie ben ik</a>
+        <button type="button" class="btn btn-secondary" data-close>Nu niet</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/common.js"></script>
   <script src="/js/push.js"></script>
   <script src="/js/dashboard.js"></script>

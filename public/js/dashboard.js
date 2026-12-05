@@ -1,6 +1,6 @@
 // public/js/dashboard.js: greeting, status badges on the game cards,
-// the dismissable announcement, the reminder about a missed Woordle day
-// and the footer.
+// the dismissable announcement, the reminders about a missed Woordle day and
+// about Wie ben ik players waiting for you, and the footer.
 
 // Bump this to show the announcement again to everyone who closed it
 const UPDATE_VERSION = 'v3';
@@ -47,14 +47,34 @@ function remindCatchUp(data) {
     modal.querySelector('.modal-close').focus();
 }
 
-function setupCatchUpModal() {
-    const modal = document.getElementById('catch-up-modal');
-    const close = () => modal.classList.add('hidden');
-    modal.addEventListener('click', (event) => {
-        if (event.target === modal || event.target.closest('[data-close]')) close();
+// The Wie ben ik players are voting whether they keep waiting for you: say so
+// once per vote (per device).
+let waitVoteReminderShown = false;
+function remindWaitVote(data) {
+    if (!data.waiting_for_you || waitVoteReminderShown) return; // the status is polled
+    waitVoteReminderShown = true;
+    const storageKey = 'wieBenIkWaitReminder';
+    try {
+        if (localStorage.getItem(storageKey) === data.waiting_for_you.closes_at) return;
+        localStorage.setItem(storageKey, data.waiting_for_you.closes_at);
+    } catch (e) {
+        // Storage unavailable (private mode): show it every time
+    }
+    document.getElementById('wait-vote-days').textContent = data.waiting_for_you.days;
+    const modal = document.getElementById('wait-vote-modal');
+    modal.classList.remove('hidden');
+    modal.querySelector('.modal-close').focus();
+}
+
+function setupModals() {
+    const modals = document.querySelectorAll('.modal-backdrop');
+    modals.forEach((modal) => {
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal || event.target.closest('[data-close]')) modal.classList.add('hidden');
+        });
     });
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') close();
+        if (event.key === 'Escape') modals.forEach((modal) => modal.classList.add('hidden'));
     });
 }
 
@@ -85,10 +105,18 @@ const WIE_BEN_IK_STATUS = {
     scoring: ['Afgelopen!', 'blue']
 };
 
-async function updateGameStatus(url, id, table) {
+// A "wachten we nog op X?" vote goes before the normal status.
+function wieBenIkWaitStatus(data) {
+    remindWaitVote(data);
+    if (data.waiting_for_you) return ['Ze wachten op je!', 'red'];
+    if ((data.wait_votes || []).some((vote) => !vote.my_choice)) return ['Stemmen', 'green'];
+    return null;
+}
+
+async function updateGameStatus(url, id, table, check) {
     try {
         const data = await api(url);
-        const [text, colour] = table[data.state] || ['Wachten', 'yellow'];
+        const [text, colour] = (check && check(data)) || table[data.state] || ['Wachten', 'yellow'];
         setStatus(id, text, colour);
     } catch (error) {
         // e.g. Pictionary answers 400 when nobody has it switched on
@@ -99,7 +127,7 @@ async function updateGameStatus(url, id, table) {
 function updateStatuses() {
     updateMastermindStatus();
     updateGameStatus('/api/pictionary/state', 'pictionary-status', PICTIONARY_STATUS);
-    updateGameStatus('/api/wie-ben-ik/state', 'wie-ben-ik-status', WIE_BEN_IK_STATUS);
+    updateGameStatus('/api/wie-ben-ik/state', 'wie-ben-ik-status', WIE_BEN_IK_STATUS, wieBenIkWaitStatus);
 }
 
 async function loadGreeting() {
@@ -156,7 +184,7 @@ async function loadSiteFooter() {
 document.addEventListener('DOMContentLoaded', () => {
     loadGreeting();
     setupAnnouncement();
-    setupCatchUpModal();
+    setupModals();
     loadSiteFooter();
     Push.sync(); // link this device's notifications to whoever is logged in now
     poll(updateStatuses, 15000);

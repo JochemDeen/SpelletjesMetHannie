@@ -125,7 +125,7 @@ async function checkForEndOfQuestions(gameId, actorId) {
     db.get(sql, [gameId, game.current_round], async (err, row) => {
       if (err) return reject(err);
       if ((row?.cnt || 0) < players.length) return resolve(false);
-      db.run(`UPDATE wbi_games SET state = 'voting' WHERE game_id = ? AND state = 'question'`, [gameId], function (updateErr) {
+      db.run(`UPDATE wbi_games SET state = 'voting', phase_started_at = datetime('now') WHERE game_id = ? AND state = 'question'`, [gameId], function (updateErr) {
         if (updateErr) {
           logger.error('Wie ben ik: failed to update game state:', updateErr.message);
           return reject(updateErr);
@@ -175,7 +175,7 @@ async function checkForEndOfVoting(gameId, actorId) {
 
   return new Promise((resolve, reject) => {
     db.run(
-      `UPDATE wbi_games SET current_round = current_round + 1, state = 'question' WHERE game_id = ? AND state = 'voting'`,
+      `UPDATE wbi_games SET current_round = current_round + 1, state = 'question', phase_started_at = datetime('now') WHERE game_id = ? AND state = 'voting'`,
       [gameId],
       function (err) {
         if (err) {

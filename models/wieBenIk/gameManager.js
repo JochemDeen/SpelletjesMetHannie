@@ -57,8 +57,8 @@ async function getActiveGame() {
 async function createNewGame(activeUserIds) {
   return new Promise((resolve, reject) => {
     const insertSql = `
-      INSERT INTO wbi_games (state, status, current_round)
-      VALUES ('theme_vote', 'ongoing', 0)
+      INSERT INTO wbi_games (state, status, current_round, phase_started_at)
+      VALUES ('theme_vote', 'ongoing', 0, datetime('now'))
     `;
     db.run(insertSql, [], function (insertErr) {
       if (insertErr) {
@@ -114,7 +114,7 @@ async function getPlayers(gameId) {
 
 async function setGameState(gameId, state) {
   return new Promise((resolve, reject) => {
-    db.run(`UPDATE wbi_games SET state = ? WHERE game_id = ?`, [state, gameId], (err) => {
+    db.run(`UPDATE wbi_games SET state = ?, phase_started_at = datetime('now') WHERE game_id = ?`, [state, gameId], (err) => {
       if (err) {
         logger.error('Wie ben ik: failed to update game state:', err.message);
         return reject(err);
@@ -206,7 +206,7 @@ async function checkForEndOfThemeVote(gameId, actorId) {
         });
       });
       db.run(
-        `UPDATE wbi_games SET theme_id = ?, theme_name = ?, state = 'question', current_round = 1 WHERE game_id = ? AND state = 'theme_vote'`,
+        `UPDATE wbi_games SET theme_id = ?, theme_name = ?, state = 'question', current_round = 1, phase_started_at = datetime('now') WHERE game_id = ? AND state = 'theme_vote'`,
         [themeId, themeName, gameId],
         function (err) {
           if (err) {

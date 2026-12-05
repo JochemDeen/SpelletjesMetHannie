@@ -21,6 +21,21 @@ db.serialize(() => {
     else logger.info('wbi_games table created or already exists');
   });
 
+  // When the current phase (theme vote, questions, votes of a round) started:
+  // the clock for asking the others whether they keep waiting for someone.
+  // Games that were already running start counting at this migration.
+  db.all('PRAGMA table_info(wbi_games)', (err, columns) => {
+    if (err) return logger.error('Failed to inspect wbi_games:', err.message);
+    if (columns.some(c => c.name === 'phase_started_at')) return;
+    db.run('ALTER TABLE wbi_games ADD COLUMN phase_started_at DATETIME', (err) => {
+      if (err) return logger.error('Failed to add phase_started_at column:', err.message);
+      db.run(`UPDATE wbi_games SET phase_started_at = datetime('now') WHERE status = 'ongoing'`, (err) => {
+        if (err) logger.error('Failed to backfill phase_started_at:', err.message);
+        else logger.info('wbi_games.phase_started_at added');
+      });
+    });
+  });
+
   db.run(`
     CREATE TABLE IF NOT EXISTS wbi_players (
       game_id INTEGER NOT NULL,
@@ -69,6 +84,40 @@ db.serialize(() => {
   `, (err) => {
     if (err) logger.error('Failed to create wbi_votes table:', err.message);
     else logger.info('wbi_votes table created or already exists');
+  });
+
+  // "Wachten we nog op X?": opened when the others have waited days for one
+  // player in the same phase (see waitVoteManager.js).
+  db.run(`
+    CREATE TABLE IF NOT EXISTS wbi_wait_polls (
+      poll_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,       -- the player everyone is waiting for
+      phase_state TEXT NOT NULL,      -- game state + round when it opened
+      phase_round INTEGER NOT NULL,
+      waiting_since DATETIME NOT NULL, -- start of the wait the vote is about
+      opened_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      closes_at DATETIME NOT NULL,
+      outcome TEXT,                   -- NULL while open, 'wait', 'remove' or 'cancelled'
+      resolved_at DATETIME,
+      FOREIGN KEY (game_id) REFERENCES wbi_games(game_id),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    )
+  `, (err) => {
+    if (err) logger.error('Failed to create wbi_wait_polls table:', err.message);
+  });
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS wbi_wait_votes (
+      poll_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      choice TEXT NOT NULL,           -- 'wait' or 'remove'
+      PRIMARY KEY (poll_id, user_id),
+      FOREIGN KEY (poll_id) REFERENCES wbi_wait_polls(poll_id),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    )
+  `, (err) => {
+    if (err) logger.error('Failed to create wbi_wait_votes table:', err.message);
   });
 
   db.run(`

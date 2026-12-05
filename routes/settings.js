@@ -69,6 +69,10 @@ for (const [url, key] of Object.entries(TOGGLES)) {
         logger.error('Error updating setting:', err.message);
         return res.status(500).json({ error: 'Internal Server Error' });
       }
+      if (key === 'wieBenIkEnabled' && value === '1') {
+        // Back after a wait vote took them out of a game (waitVoteManager.js)
+        db.run(`DELETE FROM user_settings WHERE user_id = ? AND setting_key = 'wieBenIkRemoved'`, [userId]);
+      }
       res.json({ success: true, [key]: value });
     });
   });

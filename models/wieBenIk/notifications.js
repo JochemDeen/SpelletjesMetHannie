@@ -7,9 +7,9 @@ const push = require('../push');
 
 const TITLE = 'Wie ben ik?';
 
-function send(players, actorId, kind, body, { title = TITLE, url = '/wie-ben-ik', gameId } = {}) {
+function send(players, actorId, kind, body, { title = TITLE, url = '/wie-ben-ik', gameId, tag = `wie-ben-ik-${gameId}` } = {}) {
   const userIds = players.map(p => p.user_id).filter(id => id !== actorId);
-  push.notify(userIds, kind, { title, body, url, tag: `wie-ben-ik-${gameId}` });
+  push.notify(userIds, kind, { title, body, url, tag });
 }
 
 function notifyThemeVote(gameId, players, actorId) {
@@ -35,7 +35,34 @@ function notifyWinners(gameId, winnerIds, players, actorId) {
     { title: `${TITLE} ${names} ${winners.length > 1 ? 'hebben' : 'heeft'} gewonnen`, url: '/wie-ben-ik/scoreboard', gameId });
 }
 
+// "Wachten we nog op X?" (waitVoteManager.js): the vote gets its own tag, so
+// it doesn't replace the round messages of the voters.
+function notifyWaitVoteOpened(gameId, pollId, target, voters, days) {
+  send(voters, null, 'wieBenIk',
+    `${target.username} laat al ${days} dagen op zich wachten. Wachten jullie nog even, of gaan jullie verder zonder ${target.username}?`,
+    { tag: `wie-ben-ik-wait-${pollId}`, gameId });
+  send([target], null, 'wieBenIk',
+    `De anderen wachten al ${days} dagen op je! Ze stemmen nu of ze nog op je wachten.`, { gameId });
+}
+
+function notifyWaitVoteResult(gameId, target, outcome) {
+  if (outcome === 'remove') {
+    send([target], null, 'wieBenIk',
+      'De anderen spelen verder zonder jou. Wil je weer meedoen? Zet Wie ben ik aan in de instellingen.',
+      { url: '/settings', gameId });
+  } else {
+    send([target], null, 'wieBenIk', 'De anderen wachten nog even op je. Doe je snel weer mee?', { gameId });
+  }
+}
+
+function notifyGameStopped(gameId, players) {
+  send(players, null, 'wieBenIk', 'Het spel is gestopt: er zijn te weinig spelers over.', { gameId });
+}
+
 module.exports = {
+  notifyWaitVoteOpened,
+  notifyWaitVoteResult,
+  notifyGameStopped,
   notifyThemeVote,
   notifyAskQuestion,
   notifyVote,
