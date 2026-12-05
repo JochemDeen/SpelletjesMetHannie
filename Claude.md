@@ -15,7 +15,7 @@ Games:
 
 - Run the app: `npm start` (runs `node app.js`, default port 3000, override with `PORT` env var)
 - No test suite, lint, or build step is configured (`npm test` is a stub). CI (`.github/workflows/ci.yml`) only runs `npm audit --audit-level=high` and checks that the server starts; Dependabot (`.github/dependabot.yml`) opens weekly dependency PRs.
-- The Lightsail server runs Node 18.20.4 on Debian 12 (glibc 2.36). Keep `sqlite3` on 5.x until the server is upgraded: the Linux binary of `sqlite3` 6 needs glibc 2.38. The `package.json` overrides move sqlite3 5's build-time tools (`node-gyp`, `tar`) to patched versions. CI runs in Debian 12 containers with Node 18 and 24, and Dependabot ignores sqlite3 major updates.
+- The Lightsail server runs Node 18.20.4 on Debian 12 (glibc 2.36). Keep `sqlite3` on 5.x until the server is upgraded: the Linux binary of `sqlite3` 6 needs glibc 2.38. The `package.json` overrides move sqlite3 5's build-time tools (`node-gyp`, `tar`) to patched versions; these need Node 22+, which is fine on Node 18 only because `npm ci` downloads sqlite3's prebuilt binary and never runs them (if that download fails, the fallback source build fails on Node 18). CI runs in Debian 12 containers with Node 18 and 24, and Dependabot ignores sqlite3 major updates.
 - Admin/data maintenance is done via scripts in `scripts/`, run manually from the project root (full reference in `scripts/README.md`), e.g.:
   - `node scripts/addUser.js <username> <password>` — add a user
   - `node scripts/word-dashboard.js` — review Pictionary word ratings and suggestions; `accept-suggestion.js`, `reject-suggestion.js`, `auto-process.js`, `add-word.js`, `remove-word.js`, `change-difficulty.js` apply changes
