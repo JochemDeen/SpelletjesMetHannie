@@ -489,16 +489,19 @@ async function startToday() {
 
 // Called before every guess or hint, when the page comes back into view and
 // every half minute: has a new day started since the board was loaded?
-// A board without guesses (or from before yesterday) moves to the new word;
-// a game in progress is finished as yesterday's word. A finished game stays
-// on screen.
+// Today's board without guesses (or any board from before yesterday) moves to
+// the new word; a game in progress is finished as yesterday's word. Yesterday's
+// word being caught up and a finished game stay on screen.
 async function checkNewDay() {
     if (!game.day || game.finished) return;
     const today = dutchToday();
     if (game.day >= today) return;
-    if (game.guesses.length > 0 && game.day === previousDay(today)) {
-        if (!game.date) continueAfterMidnight();
-        return;
+    if (game.day === previousDay(today)) {
+        if (game.date) return; // catching up yesterday on purpose, also while the board is still empty
+        if (game.guesses.length > 0) {
+            continueAfterMidnight();
+            return;
+        }
     }
     toast('Het is middernacht geweest: er is een nieuw woord!', { duration: 4000 });
     await startToday();
