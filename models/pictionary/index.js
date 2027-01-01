@@ -14,5 +14,6 @@ module.exports = {
   ...guessesManager,
   ...scoringManager,
   ...ratingsManager,
-  ...gradeSuggester
+  ...gradeSuggester,
+  ...notifications
 };
