@@ -153,9 +153,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const orderedList = document.getElementById('top-monthly-scores-list');
       if (!orderedList) return;
 
-      // Already sorted descending by the server, but sort defensively.
-      topScores.sort((a, b) => b.score - a.score);
-
       orderedList.innerHTML = '';
 
       if (topScores.length === 0) {
@@ -165,12 +162,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
+      // Equal scores share a rank, in random order
+      topScores.sort((a, b) => b.score - a.score || Math.random() - 0.5);
+      let rank = 0;
+      let lastScore = null;
       topScores.forEach((entry, index) => {
+        if (lastScore === null || entry.score < lastScore) {
+          rank = index + 1;
+        }
+        lastScore = entry.score;
+
         const listItem = document.createElement('li');
 
         const rankSpan = document.createElement('span');
         rankSpan.classList.add('rank');
-        rankSpan.textContent = `${index + 1}.`;
+        rankSpan.textContent = `${rank}.`;
 
         const username = document.createElement('span');
         username.classList.add('username');

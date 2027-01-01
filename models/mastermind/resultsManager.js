@@ -239,14 +239,17 @@ async function getPreviousMonthWinner() {
   return { month, score, winners: usernames };
 }
 
-// The N highest monthly totals ever (across all players and months)
+// The N highest monthly totals ever (across all players and months), plus
+// everyone tied with the last of them
 async function getTopMonthlyScores(limit = 3) {
   const byMonth = aggregateMonthlyScores(await getDailyResults());
-  return Object.values(byMonth)
+  const entries = Object.values(byMonth)
     .flat()
     .filter(entry => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .sort((a, b) => b.score - a.score);
+  if (entries.length <= limit) return entries;
+  const lowest = entries[limit - 1].score;
+  return entries.filter(entry => entry.score >= lowest);
 }
 
 async function getEarliestDate() {
