@@ -360,7 +360,7 @@
 
 .key.correct { background-color: var(--green); color: #fff; }
 .key.misplaced { background-color: var(--ochre); color: #fff; }
-.key.incorrect { background-color: var(--gray); color: #fff; }
+.key.incorrect { background-color: var(--key-incorrect-bg); color: #fff; }
 
 .keyboard-spacer {
     flex: 0.5;

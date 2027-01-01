@@ -24,6 +24,12 @@ function message(game, body, title = 'Pictionary', url = '/pictionary') {
   return { title, body, url, tag: `pictionary-${game.game_id}` };
 }
 
+// "A had", "A en B hadden", "A, B en C hadden"
+function namesHad(names) {
+  if (names.length === 1) return `${names[0]} had`;
+  return `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]} hadden`;
+}
+
 // New game: the drawer chooses a word
 function notifyNewGame(game, actorId) {
   push.notify(without([game.drawer_user_id], actorId), 'pictionary',
@@ -50,7 +56,7 @@ async function notifyResult(game, guesses, actorId) {
   try {
     const correct = guesses.filter(g => g.round_number === game.current_round && g.feedback === 5);
     const names = await Promise.all(correct.map(g => Users.getUsernameById(g.user_id)));
-    const who = names.length > 0 ? `${names.join(' en ')} had het goed.` : 'Niemand heeft het geraden.';
+    const who = names.length > 0 ? `${namesHad(names)} het goed.` : 'Niemand heeft het geraden.';
     const players = [game.drawer_user_id, ...parseGuessers(game)];
     push.notify(without(players, actorId), 'results',
       message(game, `Het woord was "${game.word}". ${who}`, 'Pictionary is afgelopen', '/pictionary/scoreboard'));
