@@ -52,6 +52,7 @@
 
     /* Woordle board and keyboard */
     --key-bg: #ddd5c4;
+    --key-incorrect-bg: var(--gray);   /* letter that isn't in the word */
     --tile-filled-border: #b9ad94;
 
     --radius: 14px;
@@ -98,7 +99,8 @@
     --danger-ink: #f2aba0;
     --info-bg: #252b3d;
     --info-ink: #b4c2ee;
-    --key-bg: #47413a;
+    --key-bg: #6e665b;
+    --key-incorrect-bg: #302c27;
     --tile-filled-border: #7a7064;
     --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
     --shadow-lift: 0 8px 22px rgba(0, 0, 0, 0.5);
@@ -137,7 +139,8 @@
         --danger-ink: #f2aba0;
         --info-bg: #252b3d;
         --info-ink: #b4c2ee;
-        --key-bg: #47413a;
+        --key-bg: #6e665b;
+        --key-incorrect-bg: #302c27;
         --tile-filled-border: #7a7064;
         --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         --shadow-lift: 0 8px 22px rgba(0, 0, 0, 0.5);
